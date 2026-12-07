@@ -1,0 +1,30 @@
+---
+# Runbook-driven rollback of one device from its pre-change backup.
+# Run from the main branch. Needs CAB approval (environment "cab").
+# Afterwards, revert the Git change by pull request so main matches the device.
+name: rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: "Hostname to restore, e.g. fw-lab01a"
+        required: true
+      chg_number:
+        description: "Change number for the rollback (CHG + 7 digits)"
+        required: true
+      backup:
+        description: "Backup file name from the execution artifact, or latest"
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    uses: TheLab-Neo/fw-automation/.github/workflows/rollback.yml@v0.1.0
+    with:
+      automation_ref: v0.1.0
+      device: ${{ inputs.device }}
+      chg_number: ${{ inputs.chg_number }}
+      backup: ${{ inputs.backup }}

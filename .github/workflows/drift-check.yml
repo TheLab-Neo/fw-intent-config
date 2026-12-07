@@ -1,0 +1,18 @@
+---
+# Daily drift check at 09:00 IST (03:30 UTC), or run it by hand.
+name: drift-check
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift:
+    uses: TheLab-Neo/fw-automation/.github/workflows/drift.yml@v0.1.0
+    with:
+      automation_ref: v0.1.0

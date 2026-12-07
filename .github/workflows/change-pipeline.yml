@@ -1,0 +1,37 @@
+---
+# Pipeline for every pull request to main. This file is a thin caller: the
+# logic lives in fw-automation and is pinned to a release tag. To move to a new
+# fw-automation release, change BOTH the "@vX.Y.Z" and automation_ref by PR.
+#
+# Required status checks (set in the main-branch ruleset):
+#   validate / data-checks
+#   deploy / deployment-result
+name: change-pipeline
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# A new push to the same PR cancels the older run (including a pending approval).
+concurrency:
+  group: change-pipeline-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    uses: TheLab-Neo/fw-automation/.github/workflows/validate.yml@v0.1.0
+    with:
+      automation_ref: v0.1.0
+
+  deploy:
+    needs: validate
+    # Public repo safety: never run lab jobs for pull requests from forks.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    uses: TheLab-Neo/fw-automation/.github/workflows/deploy.yml@v0.1.0
+    with:
+      automation_ref: v0.1.0
+    secrets: inherit

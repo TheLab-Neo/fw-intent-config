@@ -1,0 +1,31 @@
+---
+# Smoke test for the self-hosted runner on the lab VM (Stage 4 of the lab guide).
+name: runner-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hello:
+    name: hello-from-the-lab-vm
+    runs-on: [self-hosted, fw-lab]
+    steps:
+      - name: Who and where am I
+        run: |
+          echo "Host: $(hostname)  User: $(whoami)  OS: $(. /etc/os-release && echo "$PRETTY_NAME")"
+          echo "Workspace: $GITHUB_WORKSPACE"
+
+      - name: Ansible and tools
+        run: |
+          source "$HOME/venv/bin/activate"
+          ansible --version | head -1
+          python --version
+          gh --version | head -1
+          jq --version
+
+      - name: Simulated firewall folder
+        run: |
+          ls -la /opt/fwlab /opt/fwlab/state 2>/dev/null || echo "/opt/fwlab/state is empty: run lab-seed next"

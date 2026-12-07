@@ -1,0 +1,9 @@
+# Gate 1 (technical review): CODEOWNERS must approve, enforced by the main-branch ruleset.
+# Later lines win. Regional teams own their region; the firewall team owns global data.
+*                    @TheLab-Neo/firewall-team
+/global/             @TheLab-Neo/firewall-team
+/governance/         @TheLab-Neo/firewall-team
+/regions/emea/       @TheLab-Neo/fw-emea
+/regions/apac/       @TheLab-Neo/fw-apac
+# Pipeline callers: changing them could bypass the gates, so the automation team reviews.
+/.github/            @TheLab-Neo/automation-team

@@ -1,0 +1,22 @@
+---
+# Lab set-up: create the simulated firewalls on the VM from main.
+# Run once after the runner is online, and again with force to reset the lab.
+name: lab-seed
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Overwrite existing simulated devices (lab reset)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    uses: TheLab-Neo/fw-automation/.github/workflows/seed.yml@v0.1.0
+    with:
+      automation_ref: v0.1.0
+      force: ${{ inputs.force }}

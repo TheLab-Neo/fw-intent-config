@@ -1,0 +1,143 @@
+---
+# ServiceNow stand-in: a change request form. The pipeline bot edits the
+# device data, pushes a branch and opens the pull request, which starts the
+# change-pipeline. In the target design ServiceNow calls this same workflow
+# through the GitHub API (workflow_dispatch) with the same inputs.
+name: request-change
+
+on:
+  workflow_dispatch:
+    inputs:
+      chg_number:
+        description: "Change number (CHG + 7 digits)"
+        required: true
+        default: CHG0000101
+      change_type:
+        description: Change type
+        type: choice
+        options: [upgrade, config, provision, decommission]
+        required: true
+      device:
+        description: "Hostname, or several comma-separated (e.g. fw-lab01a,fw-lab01b)"
+        required: true
+      target_version:
+        description: "upgrade: PAN-OS version (empty = platform target)"
+        required: false
+      setting_key:
+        description: "config: setting to change"
+        type: choice
+        options: [none, login_banner, timezone, dns_servers, ntp_servers, syslog_servers]
+        default: none
+      setting_value:
+        description: "config: new value (lists comma-separated)"
+        required: false
+      site:
+        description: "provision: region/site, e.g. emea/lab01"
+        required: false
+      mgmt_ip:
+        description: "provision: management IP, e.g. 10.10.1.13"
+        required: false
+      simulate_failure:
+        description: Make execution fail on purpose (tests the failure path)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  AUTOMATION_REF: v0.1.0
+
+jobs:
+  open-pull-request:
+    name: open-pull-request
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the change number
+        env:
+          CHG: ${{ inputs.chg_number }}
+        run: |
+          [[ "$CHG" =~ ^CHG[0-9]{7}$ ]] || { echo "::error::Change number must be CHG + 7 digits"; exit 1; }
+
+      - name: Get a token for the pipeline bot (GitHub App)
+        id: bot
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.FW_BOT_APP_ID }}
+          private-key: ${{ secrets.FW_BOT_PRIVATE_KEY }}
+
+      - name: Check out fw-intent-config as the bot
+        uses: actions/checkout@v4
+        with:
+          token: ${{ steps.bot.outputs.token }}
+          path: intent
+
+      - name: Check out fw-automation ${{ env.AUTOMATION_REF }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/fw-automation
+          ref: ${{ env.AUTOMATION_REF }}
+          path: automation
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Apply the requested change to the data
+        env:
+          TYPE: ${{ inputs.change_type }}
+          DEVICE: ${{ inputs.device }}
+          VERSION: ${{ inputs.target_version }}
+          KEY: ${{ inputs.setting_key }}
+          VALUE: ${{ inputs.setting_value }}
+          SITE: ${{ inputs.site }}
+          MGMT_IP: ${{ inputs.mgmt_ip }}
+        run: |
+          pip install -q pyyaml
+          [[ "$KEY" == "none" ]] && KEY=""
+          python automation/scripts/make_change.py --repo intent --type "$TYPE" --device "$DEVICE" \
+            --version "$VERSION" --setting-key "$KEY" --setting-value "$VALUE" \
+            --site "$SITE" --mgmt-ip "$MGMT_IP" > change.md
+          cat change.md
+
+      - name: Commit, push and open the pull request
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          APP_SLUG: ${{ steps.bot.outputs.app-slug }}
+          CHG: ${{ inputs.chg_number }}
+          TYPE: ${{ inputs.change_type }}
+          DEVICE: ${{ inputs.device }}
+          SIMULATE: ${{ inputs.simulate_failure }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          bot_id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
+          branch="chg/${CHG}"
+          {
+            echo "## Change request"
+            echo
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| ServiceNow CHG | $CHG |"
+            echo "| Change type | $TYPE |"
+            echo "| Devices | $DEVICE |"
+            echo "| Requested by | @$ACTOR (via request-change) |"
+            echo
+            echo "## Data changes"
+            cat change.md
+            echo
+            echo "## Approvals"
+            echo "- Gate 1: technical review by CODEOWNERS (approve this PR)"
+            echo "- Gate 2: CAB approval (environment \`cab\` in the pipeline run)"
+            echo "- Gate 3: change window (environment \`change-window\`)"
+            if [[ "$SIMULATE" == "true" ]]; then echo; echo "[simulate-failure]"; fi
+          } > pr-body.md
+          cd intent
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          git commit -m "$CHG: $TYPE $DEVICE"
+          git push -u origin "$branch"
+          url="$(gh pr create --base main --head "$branch" --title "$CHG: $TYPE $DEVICE" --body-file ../pr-body.md)"
+          echo "### Pull request opened: $url" >> "$GITHUB_STEP_SUMMARY"
