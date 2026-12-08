@@ -1,0 +1,25 @@
+name: Create Pull Request
+
+on:
+  push:
+    branches:
+      - feature/ishan
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  create-pr:
+    runs-on: self-hosted
+
+    steps:
+      - name: Create PR from main to feature/ishan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr create \
+            --base feature/ishan \
+            --head main \
+            --title "Merge main into feature/ishan" \
+            --body "Automatically created PR after push to feature."
