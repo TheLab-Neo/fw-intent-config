@@ -1,4 +1,5 @@
-name: Create Pull Request.
+
+name: Create Pull Request
 
 on:
   push:
@@ -9,6 +10,10 @@ permissions:
   contents: read
   pull-requests: write
 
+concurrency:
+  group: create-pr-feature-ishan
+  cancel-in-progress: false
+
 jobs:
   create-pr:
     runs-on: self-hosted
@@ -17,9 +22,28 @@ jobs:
       - name: Create PR from main to feature/ishan
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          echo "Repository: $GH_REPO"
+
+          EXISTING_PR=$(gh pr list \
+            --repo "$GH_REPO" \
+            --base feature/ishan \
+            --head main \
+            --state open \
+            --json number \
+            --jq '.[0].number')
+
+          if [ -n "$EXISTING_PR" ]; then
+            echo "PR already exists: #$EXISTING_PR"
+            exit 0
+          fi
+
           gh pr create \
+            --repo "$GH_REPO" \
             --base feature/ishan \
             --head main \
             --title "Merge main into feature/ishan" \
-            --body "Automatically created PR after push to feature."
+            --body "Automatically created after push to feature/ishan."
+
+          echo "PR created successfully."
