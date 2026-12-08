@@ -1,0 +1,21 @@
+
+name: My Workflow
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  my-job:
+    runs-on: self-hosted
+
+    steps:
+      - name: First step
+        run: echo "Hello"
+
+      - name: Second step
+        run: echo "World, we are there"
