@@ -43,7 +43,7 @@ jobs:
             --repo "$GH_REPO" \
             --base feature/ishan \
             --head main \
-            --title "Merge main into feature/ishan" \
+            --title "Merge feature/ishan  into main" \
             --body "Automatically created after push to feature/ishan."
 
           echo "PR created successfully."
